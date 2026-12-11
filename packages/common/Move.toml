@@ -10,8 +10,9 @@ halo2_common = "_"
 halo2_common = "0x123"
 
 [dependencies.AptosFramework]
+# Pin to the aptos-cli-v9.6.0 tag commit so the framework matches the CLI compiler.
 git = "https://github.com/aptos-labs/aptos-core.git"
-rev = "devnet"
+rev = "07490157d3250932a385010878a3c5ae7c1338bb"
 subdir = "aptos-move/framework/aptos-framework"
 
 [dev-dependencies]

@@ -1,6 +1,4 @@
-use halo2_backend::plonk::{
-    ConstraintSystemBack as ConstraintSystem, ExpressionBack as Expression, VarBack,
-};
+use halo2_backend::plonk::{ExpressionBack as Expression, VarBack};
 use halo2_middleware::circuit::ChallengeMid as Challenge;
 use halo2_proofs::arithmetic::{CurveAffine, Field};
 use halo2_proofs::halo2curves::ff::{FromUniformBytes, PrimeField};
@@ -238,7 +236,6 @@ where
         constant_map: &HashMap<Vec<u8>, u32>,
         use_u8_index_for_fields: bool,
         use_u8_index_for_query: bool,
-        cs: &ConstraintSystem<C::Scalar>,
     ) -> Result<IndexedExpression<C::Scalar>, Error> {
         match expr {
             Expression::Constant(f) => {
@@ -281,7 +278,6 @@ where
                     constant_map,
                     use_u8_index_for_fields,
                     use_u8_index_for_query,
-                    cs,
                 )?;
                 Ok(IndexedExpression::Negated(Box::new(e_expr)))
             }
@@ -291,14 +287,12 @@ where
                     constant_map,
                     use_u8_index_for_fields,
                     use_u8_index_for_query,
-                    cs,
                 )?;
                 let b_expr = to_indexed_expression::<C>(
                     b,
                     constant_map,
                     use_u8_index_for_fields,
                     use_u8_index_for_query,
-                    cs,
                 )?;
                 Ok(IndexedExpression::Sum(Box::new(a_expr), Box::new(b_expr)))
             }
@@ -308,14 +302,12 @@ where
                     constant_map,
                     use_u8_index_for_fields,
                     use_u8_index_for_query,
-                    cs,
                 )?;
                 let b_expr = to_indexed_expression::<C>(
                     b,
                     constant_map,
                     use_u8_index_for_fields,
                     use_u8_index_for_query,
-                    cs,
                 )?;
                 if let IndexedExpression::ConstantIndex(idx, _) = &a_expr {
                     Ok(IndexedExpression::Scaled(Box::new(b_expr), *idx))
@@ -365,7 +357,6 @@ where
                 &constant_map,
                 use_u8_index_for_fields,
                 use_u8_index_for_query,
-                &cs,
             )?];
             Ok(Gate {
                 polys,
@@ -387,7 +378,6 @@ where
                         &constant_map,
                         use_u8_index_for_fields,
                         use_u8_index_for_query,
-                        &cs,
                     )
                 })
                 .collect::<Result<Vec<_>, Error>>()?;
@@ -400,7 +390,6 @@ where
                         &constant_map,
                         use_u8_index_for_fields,
                         use_u8_index_for_query,
-                        &cs,
                     )
                 })
                 .collect::<Result<Vec<_>, Error>>()?;
@@ -425,7 +414,6 @@ where
                         &constant_map,
                         use_u8_index_for_fields,
                         use_u8_index_for_query,
-                        &cs,
                     )
                 })
                 .collect::<Result<Vec<_>, Error>>()?;
@@ -438,7 +426,6 @@ where
                         &constant_map,
                         use_u8_index_for_fields,
                         use_u8_index_for_query,
-                        &cs,
                     )
                 })
                 .collect::<Result<Vec<_>, Error>>()?;
