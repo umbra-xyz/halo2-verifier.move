@@ -74,6 +74,6 @@ aptos move run --json-file VectorMul-verify-proof-gwc.json
 
 Finally! That's the whole experiment with halo2-verifier!
 
-You can also use the [verifier sdk](crates/verifier-sdk) of rust to generate aptos txn payload, and use it freely in your own code!
+You can also use the [verifier sdk](crates) of rust to generate aptos txn payload, and use it freely in your own code!
 
 More features are coming!

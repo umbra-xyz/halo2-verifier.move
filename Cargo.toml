@@ -1,7 +1,8 @@
 [workspace]
 members = [
-    "shape-generator",
-#    "aptos-verifier-api"
+    "crates/constraint-system-serialization",
+    "crates/aptos-verifier-api",
+    "crates/vk-gen-examples",
 ]
 resolver = "2"
 
@@ -30,4 +31,4 @@ bcs = { version = "0.1.6" }
 blake2b_simd = { version = "1" }
 anyhow = { version = "1.0.38" }
 
-shape-generator={path="./shape-generator"}
+constraint-system-serialization={path="crates/constraint-system-serialization"}

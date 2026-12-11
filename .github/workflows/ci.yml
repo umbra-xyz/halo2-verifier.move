@@ -30,9 +30,7 @@ jobs:
       - name: Cache Rust dependencies
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: |
-            crates/verifier-sdk
-            crates/vk-gen-examples
+          workspaces: .
 
       - name: Cache Aptos CLI
         id: cache-aptos
@@ -72,14 +70,10 @@ jobs:
         run: aptos --version
 
       - name: Code formatting check
-        run: |
-          cargo fmt --manifest-path ./crates/verifier-sdk/Cargo.toml -- --check
-          cargo fmt --manifest-path ./crates/vk-gen-examples/Cargo.toml -- --check
+        run: cargo fmt --all -- --check
 
       - name: Clippy lint
-        run: |
-          cargo clippy --manifest-path ./crates/verifier-sdk/Cargo.toml --all-targets --all-features -- -D warnings
-          cargo clippy --manifest-path ./crates/vk-gen-examples/Cargo.toml --all-targets --all-features -- -D warnings
+        run: cargo clippy --all-targets --all-features -- -D warnings
 
 
       - name: Run Move tests
@@ -89,6 +83,4 @@ jobs:
           aptos move test --package-dir ./packages/api --skip-fetch-latest-git-deps --dev --experiments spec-check=off
 
       - name: Run Rust tests
-        run: |
-          cargo test --manifest-path ./crates/verifier-sdk/Cargo.toml --all-features
-          cargo test --manifest-path ./crates/vk-gen-examples/Cargo.toml --all-features
+        run: cargo test --all-features

@@ -1,7 +1,7 @@
 extern crate core;
 
 use clap::{value_parser, Parser, Subcommand, ValueEnum};
-use shape_generator::generate_circuit_info;
+use constraint_system_serialization::generate_constraint_system;
 
 use halo2_proofs::halo2curves::bn256::{Bn256, Fr};
 use halo2_proofs::plonk::{keygen_pk, keygen_vk};
@@ -101,45 +101,45 @@ fn main() -> anyhow::Result<()> {
             example,
             output_dir,
         }) => {
-            let circuit_info = match example {
+            let constraint_system = match example {
                 Examples::CircuitLayout => {
                     let circuit = circuit_layout::get_example_circuit::<Fr>();
 
-                    generate_circuit_info(&params, &circuit)
-                        .expect("generate circuit info should not fail")
+                    generate_constraint_system(&params, &circuit)
+                        .expect("generate constraint system should not fail")
                 }
                 Examples::Serialization => {
                     let circuit = serialization::get_example_circuit();
-                    generate_circuit_info(&params, &circuit.0)
-                        .expect("generate circuit info should not fail")
+                    generate_constraint_system(&params, &circuit.0)
+                        .expect("generate constraint system should not fail")
                 }
                 Examples::Shuffle => {
                     let circuit = shuffle::get_example_circuit();
-                    generate_circuit_info(&params, &circuit)
-                        .expect("generate circuit info should not fail")
+                    generate_constraint_system(&params, &circuit)
+                        .expect("generate constraint system should not fail")
                 }
                 Examples::ShuffleApi => {
                     let circuit = shuffle_api::get_example_circuit();
-                    generate_circuit_info(&params, &circuit)
-                        .expect("generate circuit info should not fail")
+                    generate_constraint_system(&params, &circuit)
+                        .expect("generate constraint system should not fail")
                 }
                 Examples::SimpleExample => {
                     let circuit = simple_example::get_example_circuit();
-                    generate_circuit_info(&params, &circuit.0)
-                        .expect("generate circuit info should not fail")
+                    generate_constraint_system(&params, &circuit.0)
+                        .expect("generate constraint system should not fail")
                 }
                 Examples::TwoChip => {
                     let circuit = two_chip::get_example_circuit();
-                    generate_circuit_info(&params, &circuit.0)
-                        .expect("generate circuit info should not fail")
+                    generate_constraint_system(&params, &circuit.0)
+                        .expect("generate constraint system should not fail")
                 }
                 Examples::VectorMul => {
                     let circuit = vector_mul::get_example_circuit();
-                    generate_circuit_info(&params, &circuit.0)
-                        .expect("generate circuit info should not fail")
+                    generate_constraint_system(&params, &circuit.0)
+                        .expect("generate constraint system should not fail")
                 }
             };
-            let data = circuit_info.serialize()?;
+            let data = constraint_system.serialize()?;
 
             let args: Vec<_> = data
                 .into_iter()
