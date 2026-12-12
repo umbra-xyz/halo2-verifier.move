@@ -296,10 +296,10 @@ fn verifies_proof_on_local_testnet() -> Result<()> {
         "publish circuit",
     )?;
 
-    // The Move verifier uses 0 = SHPLONK and 1 = GWC.
+    // The Move verifier uses 0 = GWC and 1 = SHPLONK.
     let verify_payload = build_verify_proof_transaction_payload(
         proof.clone(),
-        1,
+        KZG::GWC.to_u8(),
         instances.clone(),
         &account,
         &account,
@@ -313,7 +313,12 @@ fn verifies_proof_on_local_testnet() -> Result<()> {
     let mut bad_proof = proof;
     bad_proof[0] ^= 0xff;
     let bad_payload = build_verify_proof_transaction_payload(
-        bad_proof, 1, instances, &account, &account, &account,
+        bad_proof,
+        KZG::GWC.to_u8(),
+        instances,
+        &account,
+        &account,
+        &account,
     )?;
     assert_tx_failure(
         &net.run_payload(&bad_payload, "verify-bad-proof")?,

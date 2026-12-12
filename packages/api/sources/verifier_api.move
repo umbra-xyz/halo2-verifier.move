@@ -39,16 +39,16 @@ module verifier_api::verifier_api {
                                   circuit_address: address,
                                   instances: vector<vector<vector<u8>>>,
                                   proof: vector<u8>) acquires Circuit {
-        assert!(verify(param_address,circuit_address,instances,proof, 1), error::aborted(VERIFY_PROOF_FAILURE));
+        assert!(verify(param_address,circuit_address,instances,proof, 0), error::aborted(VERIFY_PROOF_FAILURE));
     }
     public entry fun verify_proof_shplonk(param_address: address,
                                       circuit_address: address,
                                       instances: vector<vector<vector<u8>>>,
                                       proof: vector<u8>) acquires Circuit {
-        assert!(verify(param_address,circuit_address,instances,proof, 0), error::aborted(VERIFY_PROOF_FAILURE));
+        assert!(verify(param_address,circuit_address,instances,proof, 1), error::aborted(VERIFY_PROOF_FAILURE));
     }
 
-    /// verify proof with given kzg variant, 0: shplonk, 1: gwc
+    /// verify proof with given kzg variant, 0: gwc, 1: shplonk
     public entry fun verify_proof(
         param_address: address,
         circuit_address: address,
