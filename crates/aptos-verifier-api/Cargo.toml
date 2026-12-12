@@ -16,3 +16,8 @@ halo2_proofs.workspace = true
 hex.workspace = true
 anyhow.workspace = true
 group = "0.13"
+
+[dev-dependencies]
+halo2.workspace = true
+rand.workspace = true
+vk-gen-examples.workspace = true
