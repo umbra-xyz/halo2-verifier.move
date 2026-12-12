@@ -14,3 +14,8 @@ halo2_middleware.workspace = true
 bcs.workspace = true
 blake2b_simd.workspace = true
 byteorder = "1.5.0"
+
+[dev-dependencies]
+halo2.workspace = true
+vk-gen-examples.workspace = true
+rand.workspace = true

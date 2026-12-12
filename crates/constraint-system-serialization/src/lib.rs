@@ -19,6 +19,9 @@ pub mod constraint_system;
 mod expression;
 mod helpers;
 
+#[cfg(test)]
+mod tests;
+
 // Custom serialization for the Halo2 circuit environment, where all field elements
 // are replaced with indices pointing to a constant table.
 
