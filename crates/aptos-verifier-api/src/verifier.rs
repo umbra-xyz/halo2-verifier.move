@@ -49,11 +49,13 @@ pub fn build_publish_params_transaction_payload(
 }
 
 /// build publish circuit transaction payload for aptos.
+/// `circuit_id` is the key of the circuit in the publisher's on-chain registry.
 /// Returns a structure which can be serialized to json string
 pub fn build_publish_circuit_transaction_payload<ConcreteCircuit>(
     params: &ParamsKZG<Bn256>,
     circuit: &ConcreteCircuit,
     verifier_contract_address: &str,
+    circuit_id: u64,
 ) -> Result<EntryFunctionArgumentsJSON, Error>
 where
     ConcreteCircuit: Circuit<Fr>,
@@ -65,16 +67,17 @@ where
         ))
     })?;
 
-    let args: Vec<_> = cs
-        .into_iter()
-        .map(|arg| ArgWithTypeJSON {
-            r#type: "hex".to_string(),
-            value: json!(arg
+    let mut args: Vec<ArgWithTypeJSON> = vec![ArgWithTypeJSON {
+        r#type: "u64".to_string(),
+        value: json!(circuit_id),
+    }];
+    args.extend(cs.into_iter().map(|arg| ArgWithTypeJSON {
+        r#type: "hex".to_string(),
+        value: json!(arg
                 .into_iter()
                 .map(|i| HexEncodedBytes(i).to_string())
                 .collect::<Vec<_>>()),
-        })
-        .collect();
+    }));
     let json = EntryFunctionArgumentsJSON {
         function_id: format!(
             "{}::{}::{}",
@@ -87,6 +90,7 @@ where
 }
 
 /// Build verify proof transaction payload for aptos.
+/// `circuit_id` selects the circuit registered under `verifier_address`.
 /// Returns a structure which can be serialized to json string,
 pub fn build_verify_proof_transaction_payload(
     proof: Vec<u8>,
@@ -94,6 +98,7 @@ pub fn build_verify_proof_transaction_payload(
     public_inputs: Vec<Vec<Fr>>,
     verifier_contract_address: &str,
     verifier_address: &str,
+    circuit_id: u64,
     params_address: &str,
 ) -> Result<EntryFunctionArgumentsJSON, Error> {
     let instances = public_inputs
@@ -118,6 +123,10 @@ pub fn build_verify_proof_transaction_payload(
             ArgWithTypeJSON {
                 r#type: "address".to_string(),
                 value: json!(verifier_address),
+            },
+            ArgWithTypeJSON {
+                r#type: "u64".to_string(),
+                value: json!(circuit_id),
             },
             ArgWithTypeJSON {
                 r#type: "hex".to_string(),

@@ -1,8 +1,9 @@
 //! End-to-end test for the Aptos transaction payload builders.
 //!
-//! Starts a local Aptos testnet, publishes the Move packages, then publishes
-//! params and a circuit and verifies a real proof on-chain. It also checks that
-//! an invalid proof is rejected.
+//! Starts a local Aptos testnet and publishes the Move packages, then publishes
+//! params and two circuits under the same account and verifies both proofs
+//! on-chain. It also checks that duplicate circuit ids, unknown circuit ids and
+//! invalid proofs are rejected.
 //!
 //! Run with:
 //! `cargo test -p aptos-verifier-api --test local_testnet -- --ignored --test-threads=1`
@@ -22,11 +23,11 @@ use aptos_verifier_api::verifier::{
 };
 use aptos_verifier_api::EntryFunctionArgumentsJSON;
 use halo2::proofs::{prove_circuit, KZG};
-use halo2_proofs::halo2curves::bn256::Bn256;
-use halo2_proofs::plonk::{keygen_pk, keygen_vk};
+use halo2_proofs::halo2curves::bn256::{Bn256, Fr};
+use halo2_proofs::plonk::{keygen_pk, keygen_vk, Circuit};
 use halo2_proofs::poly::kzg::commitment::ParamsKZG;
 use rand::rngs::mock::StepRng;
-use vk_gen_examples::examples::serialization;
+use vk_gen_examples::examples::{serialization, simple_example};
 
 const PROFILE: &str = "halo2-verifier";
 const READINESS_ADDR: &str = "127.0.0.1:8070";
@@ -135,6 +136,16 @@ impl LocalTestnet {
         ])?;
         assert_status_ok(&out, "aptos init")?;
 
+        let out = self.run_aptos(&[
+            "account",
+            "fund-with-faucet",
+            "--amount",
+            "1000000000",
+            "--profile",
+            PROFILE,
+        ])?;
+        assert_status_ok(&out, "fund account")?;
+
         let config_path = self.dir.path().join(".aptos/config.yaml");
         let config = fs::read_to_string(&config_path)
             .with_context(|| format!("failed to read {}", config_path.display()))?;
@@ -172,6 +183,8 @@ impl LocalTestnet {
             PROFILE,
             "--assume-yes",
             "--skip-fetch-latest-git-deps",
+            "--connection-timeout-secs",
+            "120",
             "--named-addresses",
             named_addresses,
         ])?;
@@ -189,7 +202,13 @@ impl LocalTestnet {
             path,
             "--profile",
             PROFILE,
+            "--max-gas",
+            "1000000",
+            "--gas-unit-price",
+            "100",
             "--assume-yes",
+            "--connection-timeout-secs",
+            "120",
         ])
     }
 }
@@ -252,6 +271,46 @@ fn assert_tx_failure(out: &Output, what: &str) -> Result<()> {
     Ok(())
 }
 
+fn publish_and_verify<C>(
+    net: &LocalTestnet,
+    params: &ParamsKZG<Bn256>,
+    circuit: C,
+    instances: &[Vec<Fr>],
+    account: &str,
+    circuit_id: u64,
+) -> Result<Vec<u8>>
+where
+    C: Circuit<Fr> + Clone,
+{
+    let vk = keygen_vk(params, &circuit).map_err(|e| anyhow!("keygen vk failed: {e}"))?;
+    let pk = keygen_pk(params, vk, &circuit).map_err(|e| anyhow!("keygen pk failed: {e}"))?;
+    let proof = prove_circuit(circuit.clone(), instances.to_vec(), params, &pk, KZG::GWC)
+        .map_err(|e| anyhow!("prove failed: {e}"))?;
+
+    let circuit_payload =
+        build_publish_circuit_transaction_payload(params, &circuit, account, circuit_id)?;
+    assert_tx_success(
+        &net.run_payload(&circuit_payload, &format!("publish-circuit-{circuit_id}"))?,
+        "publish circuit",
+    )?;
+
+    let verify_payload = build_verify_proof_transaction_payload(
+        proof.clone(),
+        KZG::GWC.to_u8(),
+        instances.to_vec(),
+        account,
+        account,
+        circuit_id,
+        account,
+    )?;
+    assert_tx_success(
+        &net.run_payload(&verify_payload, &format!("verify-proof-{circuit_id}"))?,
+        "verify proof",
+    )?;
+
+    Ok(proof)
+}
+
 #[test]
 #[ignore = "requires the aptos CLI and starts a local Aptos testnet"]
 fn verifies_proof_on_local_testnet() -> Result<()> {
@@ -277,12 +336,8 @@ fn verifies_proof_on_local_testnet() -> Result<()> {
     )?;
 
     let params = ParamsKZG::<Bn256>::setup(5, StepRng::new(0, 1));
-    let (circuit, instances) = serialization::get_example_circuit();
-
-    let vk = keygen_vk(&params, &circuit).map_err(|e| anyhow!("keygen vk failed: {e}"))?;
-    let pk = keygen_pk(&params, vk, &circuit).map_err(|e| anyhow!("keygen pk failed: {e}"))?;
-    let proof = prove_circuit(circuit.clone(), instances.clone(), &params, &pk, KZG::GWC)
-        .map_err(|e| anyhow!("prove failed: {e}"))?;
+    let (serialization_circuit, serialization_instances) = serialization::get_example_circuit();
+    let (simple_circuit, simple_instances) = simple_example::get_example_circuit();
 
     let params_payload = build_publish_params_transaction_payload(&params, &account)?;
     assert_tx_success(
@@ -290,34 +345,57 @@ fn verifies_proof_on_local_testnet() -> Result<()> {
         "publish params",
     )?;
 
-    let circuit_payload = build_publish_circuit_transaction_payload(&params, &circuit, &account)?;
-    assert_tx_success(
-        &net.run_payload(&circuit_payload, "publish-circuit")?,
-        "publish circuit",
+    let duplicate_circuit = serialization_circuit.clone();
+    let serialization_proof = publish_and_verify(
+        &net,
+        &params,
+        serialization_circuit,
+        &serialization_instances,
+        &account,
+        0,
+    )?;
+    publish_and_verify(
+        &net,
+        &params,
+        simple_circuit,
+        &simple_instances,
+        &account,
+        1,
     )?;
 
-    // The Move verifier uses 0 = GWC and 1 = SHPLONK.
-    let verify_payload = build_verify_proof_transaction_payload(
-        proof.clone(),
+    // Re-publishing under an existing circuit id must abort.
+    let duplicate_payload =
+        build_publish_circuit_transaction_payload(&params, &duplicate_circuit, &account, 0)?;
+    assert_tx_failure(
+        &net.run_payload(&duplicate_payload, "publish-duplicate-circuit")?,
+        "publish duplicate circuit",
+    )?;
+
+    // An unknown circuit id must abort.
+    let unknown_payload = build_verify_proof_transaction_payload(
+        serialization_proof.clone(),
         KZG::GWC.to_u8(),
-        instances.clone(),
+        serialization_instances.clone(),
         &account,
         &account,
+        42,
         &account,
     )?;
-    assert_tx_success(
-        &net.run_payload(&verify_payload, "verify-proof")?,
-        "verify proof",
+    assert_tx_failure(
+        &net.run_payload(&unknown_payload, "verify-unknown-circuit")?,
+        "verify unknown circuit",
     )?;
 
-    let mut bad_proof = proof;
+    // A tampered proof for circuit 0 must abort.
+    let mut bad_proof = serialization_proof;
     bad_proof[0] ^= 0xff;
     let bad_payload = build_verify_proof_transaction_payload(
         bad_proof,
         KZG::GWC.to_u8(),
-        instances,
+        serialization_instances,
         &account,
         &account,
+        0,
         &account,
     )?;
     assert_tx_failure(
