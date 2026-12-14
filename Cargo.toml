@@ -2,6 +2,7 @@
 members = [
     "crates/constraint-system-serialization",
     "crates/aptos-verifier-api",
+    "crates/cli",
     "crates/halo2",
     "crates/vk-gen-examples",
 ]
@@ -33,5 +34,6 @@ blake2b_simd = { version = "1" }
 anyhow = { version = "1.0.38" }
 
 constraint-system-serialization={path="crates/constraint-system-serialization"}
+aptos-verifier-api={path="crates/aptos-verifier-api"}
 halo2={path="crates/halo2"}
 vk-gen-examples={path="crates/vk-gen-examples"}

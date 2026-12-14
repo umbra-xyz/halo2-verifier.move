@@ -67,26 +67,39 @@ where
         ))
     })?;
 
+    Ok(build_publish_circuit_transaction_payload_from_protocol(
+        cs,
+        verifier_contract_address,
+        circuit_id,
+    ))
+}
+
+/// Build a publish-circuit payload from an already serialized protocol.
+/// `circuit_id` is the key of the circuit in the publisher's on-chain registry.
+pub fn build_publish_circuit_transaction_payload_from_protocol(
+    protocol: Vec<Vec<Vec<u8>>>,
+    verifier_contract_address: &str,
+    circuit_id: u64,
+) -> EntryFunctionArgumentsJSON {
     let mut args: Vec<ArgWithTypeJSON> = vec![ArgWithTypeJSON {
         r#type: "u64".to_string(),
         value: json!(circuit_id),
     }];
-    args.extend(cs.into_iter().map(|arg| ArgWithTypeJSON {
+    args.extend(protocol.into_iter().map(|arg| ArgWithTypeJSON {
         r#type: "hex".to_string(),
         value: json!(arg
-                .into_iter()
-                .map(|i| HexEncodedBytes(i).to_string())
-                .collect::<Vec<_>>()),
+            .into_iter()
+            .map(|i| HexEncodedBytes(i).to_string())
+            .collect::<Vec<_>>()),
     }));
-    let json = EntryFunctionArgumentsJSON {
+    EntryFunctionArgumentsJSON {
         function_id: format!(
             "{}::{}::{}",
             verifier_contract_address, MODULE_VERIFIER, FUNC_PUBLISH_CIRCUIT
         ),
         type_args: vec![],
         args,
-    };
-    Ok(json)
+    }
 }
 
 /// Build verify proof transaction payload for aptos.
@@ -101,15 +114,49 @@ pub fn build_verify_proof_transaction_payload(
     circuit_id: u64,
     params_address: &str,
 ) -> Result<EntryFunctionArgumentsJSON, Error> {
-    let instances = public_inputs
-        .iter()
-        .map(|fr| {
-            fr.iter()
-                .map(|f| HexEncodedBytes(f.to_repr().as_ref().to_vec()).to_string())
+    let public_inputs = public_inputs
+        .into_iter()
+        .map(|column| {
+            column
+                .into_iter()
+                .map(|field| field.to_repr().as_ref().to_vec())
                 .collect::<Vec<_>>()
         })
         .collect::<Vec<_>>();
-    let json = EntryFunctionArgumentsJSON {
+    Ok(
+        build_verify_proof_transaction_payload_from_encoded_public_inputs(
+            proof,
+            proof_kzg_variant,
+            public_inputs,
+            verifier_contract_address,
+            verifier_address,
+            circuit_id,
+            params_address,
+        ),
+    )
+}
+
+/// Build a verify-proof payload from already encoded public inputs.
+/// Each public input element is the little-endian byte representation of the field element.
+pub fn build_verify_proof_transaction_payload_from_encoded_public_inputs(
+    proof: Vec<u8>,
+    proof_kzg_variant: u8,
+    public_inputs: Vec<Vec<Vec<u8>>>,
+    verifier_contract_address: &str,
+    verifier_address: &str,
+    circuit_id: u64,
+    params_address: &str,
+) -> EntryFunctionArgumentsJSON {
+    let instances = public_inputs
+        .into_iter()
+        .map(|column| {
+            column
+                .into_iter()
+                .map(|element| HexEncodedBytes(element).to_string())
+                .collect::<Vec<_>>()
+        })
+        .collect::<Vec<_>>();
+    EntryFunctionArgumentsJSON {
         function_id: format!(
             "{}::{}::{}",
             verifier_contract_address, MODULE_VERIFIER, FUNC_VERIFY_PROOF
@@ -141,7 +188,5 @@ pub fn build_verify_proof_transaction_payload(
                 value: json!(proof_kzg_variant),
             },
         ],
-    };
-
-    Ok(json)
+    }
 }

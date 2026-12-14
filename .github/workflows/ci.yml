@@ -87,3 +87,6 @@ jobs:
 
       - name: Run Aptos local testnet integration test
         run: cargo test -p aptos-verifier-api --test local_testnet -- --ignored --test-threads=1
+
+      - name: Run CLI local testnet integration test
+        run: cargo test -p halo2-verifier-cli --test cli_workflow -- --ignored --test-threads=1

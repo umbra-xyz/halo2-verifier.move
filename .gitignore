@@ -28,3 +28,4 @@ Cargo.lock
 .idea
 
 .aptos
+.halo2-verifier
