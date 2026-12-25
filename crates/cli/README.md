@@ -1,7 +1,7 @@
 # halo2-verifier CLI
 
 Local workflow for the Halo2 Move verifier. The CLI is circuit-agnostic: it
-accepts serialized circuit files, proof files and public-input files.
+accepts serialized KZG params, circuit files, proof files and public-input files.
 
 Prerequisites: an `aptos` CLI in `PATH` (v9.6.0 recommended), or pass
 `--aptos-bin` / set `APTOS_BIN`.
@@ -11,7 +11,7 @@ Prerequisites: an `aptos` CLI in `PATH` (v9.6.0 recommended), or pass
 cargo run -p halo2-verifier-cli -- start-localnet
 
 # 2. Publish the verifier Move packages and KZG params
-cargo run -p halo2-verifier-cli -- install --k 8
+cargo run -p halo2-verifier-cli -- install --params-file params.bin
 
 # 3. Register a circuit under circuit id 0
 cargo run -p halo2-verifier-cli -- register-circuit \
@@ -27,11 +27,13 @@ cargo run -p halo2-verifier-cli -- stop-localnet
 ```
 
 The workdir defaults to `.halo2-verifier`. Use the same workdir for all commands.
-`--k` on `install` must match the parameter size used to generate the circuit
-and proof.
+The `params.bin` passed to `install` must be the same KZG SRS used to generate
+the circuit and proof.
 
 File formats:
 
+- `params.bin`: serialized KZG params (SRS) in `SerdeFormat::RawBytes`, written
+  with `ParamsKZG::write_custom` (for example the Umbra `params.bin`).
 - `circuit.json`: JSON array of the serialized constraint-system sections
   (`Vec<Vec<Vec<u8>>>`), as produced by
   `constraint_system_serialization::generate_constraint_system(..).serialize()`.

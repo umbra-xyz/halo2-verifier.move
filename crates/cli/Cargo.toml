@@ -13,10 +13,10 @@ anyhow.workspace = true
 aptos-verifier-api.workspace = true
 clap = { version = "4", features = ["derive", "env"] }
 halo2_proofs.workspace = true
-rand.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
 constraint-system-serialization.workspace = true
 halo2.workspace = true
+rand.workspace = true
 vk-gen-examples.workspace = true

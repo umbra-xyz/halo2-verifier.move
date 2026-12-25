@@ -48,7 +48,7 @@ different CLI version may require updating that pin.
 cargo run -p halo2-verifier-cli -- start-localnet
 
 # 2. Publish common/verifier/api packages and the KZG params
-cargo run -p halo2-verifier-cli -- install --k 8
+cargo run -p halo2-verifier-cli -- install --params-file params.bin
 
 # 3. Register a circuit (circuit.json holds the serialized constraint system)
 cargo run -p halo2-verifier-cli -- register-circuit \
@@ -63,12 +63,12 @@ cargo run -p halo2-verifier-cli -- verify-proof \
 cargo run -p halo2-verifier-cli -- stop-localnet
 ```
 
-The CLI is circuit-agnostic: it accepts serialized circuit, proof and public
-input files. See [crates/cli/README.md](crates/cli/README.md) for command
+The CLI is circuit-agnostic: it accepts serialized KZG params, circuit, proof
+and public-input files. See [crates/cli/README.md](crates/cli/README.md) for command
 details and file formats. For a complete working flow, the
 `cli_workflow` test generates those files from an example circuit and drives
-the CLI end to end. The `--k` value passed to `install` must match the KZG
-parameter size used to generate the circuit and proof.
+the CLI end to end. The `params.bin` passed to `install` must be the same KZG
+SRS used to generate the circuit and proof.
 
 ## Rust SDK
 

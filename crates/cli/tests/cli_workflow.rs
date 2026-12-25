@@ -1,4 +1,4 @@
-use std::fs;
+use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -10,6 +10,7 @@ use halo2_proofs::halo2curves::bn256::{Bn256, G1Affine};
 use halo2_proofs::halo2curves::ff::PrimeField;
 use halo2_proofs::plonk::{keygen_pk, keygen_vk};
 use halo2_proofs::poly::kzg::commitment::ParamsKZG;
+use halo2_proofs::SerdeFormat;
 use rand::rngs::mock::StepRng;
 use vk_gen_examples::examples::serialization;
 
@@ -70,6 +71,10 @@ fn cli_workflow_with_examples() -> Result<()> {
 
     // Generate the circuit, proof and public inputs from an example.
     let params = ParamsKZG::<Bn256>::setup(K, StepRng::new(0, 1));
+    let params_file = workdir.join("params.bin");
+    let mut params_file_handle = File::create(&params_file)?;
+    params.write_custom(&mut params_file_handle, SerdeFormat::RawBytes)?;
+    drop(params_file_handle);
     let (circuit, instances) = serialization::get_example_circuit();
     let vk = keygen_vk(&params, &circuit).map_err(|e| anyhow!("keygen vk failed: {e}"))?;
     let pk = keygen_pk(&params, vk, &circuit).map_err(|e| anyhow!("keygen pk failed: {e}"))?;
@@ -101,6 +106,7 @@ fn cli_workflow_with_examples() -> Result<()> {
     let public_inputs_file = public_inputs_file
         .to_str()
         .context("invalid public inputs file path")?;
+    let params_file = params_file.to_str().context("invalid params file path")?;
 
     assert_success(
         &run_cli(&workdir, &aptos, &["start-localnet"])?,
@@ -112,7 +118,7 @@ fn cli_workflow_with_examples() -> Result<()> {
     };
 
     assert_success(
-        &run_cli(&workdir, &aptos, &["install", "--k", &K.to_string()])?,
+        &run_cli(&workdir, &aptos, &["install", "--params-file", params_file])?,
         "install",
     )?;
     assert_success(

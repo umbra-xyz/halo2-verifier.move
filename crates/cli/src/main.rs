@@ -15,8 +15,9 @@ use aptos_verifier_api::verifier::{
 use aptos_verifier_api::EntryFunctionArgumentsJSON;
 use clap::{Parser, Subcommand, ValueEnum};
 use halo2_proofs::halo2curves::bn256::Bn256;
+use halo2_proofs::poly::commitment::Params;
 use halo2_proofs::poly::kzg::commitment::ParamsKZG;
-use rand::rngs::mock::StepRng;
+use halo2_proofs::SerdeFormat;
 
 const READINESS_ADDR: &str = "127.0.0.1:8070";
 const REST_ADDR: &str = "127.0.0.1:8080";
@@ -50,9 +51,9 @@ enum CliCommand {
     StopLocalnet,
     /// Publish the verifier Move packages and the KZG params.
     Install {
-        /// KZG parameter size (degree) used to publish the params.
-        #[arg(long, default_value_t = 8)]
-        k: u32,
+        /// Path to the serialized KZG params (SRS) file.
+        #[arg(long)]
+        params_file: PathBuf,
     },
     /// Register a serialized circuit under a circuit id.
     RegisterCircuit {
@@ -120,7 +121,7 @@ fn main() -> Result<()> {
     match cli.command {
         CliCommand::StartLocalnet => start_localnet(&ctx),
         CliCommand::StopLocalnet => stop_localnet(&ctx),
-        CliCommand::Install { k } => install(&ctx, k),
+        CliCommand::Install { params_file } => install(&ctx, &params_file),
         CliCommand::RegisterCircuit {
             circuit_id,
             circuit_file,
@@ -354,8 +355,9 @@ fn stop_localnet(ctx: &Ctx) -> Result<()> {
     Ok(())
 }
 
-fn install(ctx: &Ctx, k: u32) -> Result<()> {
+fn install(ctx: &Ctx, params_file: &Path) -> Result<()> {
     let account = ctx.require_profile()?;
+    let params = read_params(params_file)?;
     println!("publishing Move packages to {account}");
 
     ctx.publish_package(
@@ -371,13 +373,12 @@ fn install(ctx: &Ctx, k: u32) -> Result<()> {
         &format!("halo2_common={account},halo2_verifier={account},verifier_api={account}"),
     )?;
 
-    let params = params(k);
     let payload = build_publish_params_transaction_payload(&params, &account)?;
     ctx.run_payload("publish-params", &payload)?;
 
     println!("verifier packages and params installed");
     println!("  account: {account}");
-    println!("  params k: {k}");
+    println!("  params k: {}", params.k());
     println!(
         "  next: {} register-circuit --circuit-id 0 --circuit-file circuit.json",
         env!("CARGO_BIN_NAME")
@@ -441,8 +442,11 @@ fn verify_proof(
     Ok(())
 }
 
-fn params(k: u32) -> ParamsKZG<Bn256> {
-    ParamsKZG::<Bn256>::setup(k, StepRng::new(0, 1))
+fn read_params(path: &Path) -> Result<ParamsKZG<Bn256>> {
+    let mut file = File::open(path)
+        .with_context(|| format!("failed to open params file {}", path.display()))?;
+    ParamsKZG::<Bn256>::read_custom(&mut file, SerdeFormat::RawBytes)
+        .with_context(|| format!("failed to read params file {}", path.display()))
 }
 
 fn ensure_ok(out: &Output, what: &str) -> Result<()> {
