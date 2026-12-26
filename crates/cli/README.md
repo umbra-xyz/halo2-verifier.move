@@ -43,5 +43,10 @@ File formats:
 
 `verify-proof` accepts `--kzg gwc` (default) or `--kzg shplonk`.
 
+Larger circuits can need more gas; use the global `--max-gas` and
+`--gas-unit-price` options to adjust the transaction limits.
+Use the global `--print-gas` option to print the gas used by payload
+transactions.
+
 See `tests/cli_workflow.rs` for a complete workflow that generates the files
 from the example circuits.

@@ -39,6 +39,15 @@ struct Cli {
     /// Aptos CLI profile name used in the workdir.
     #[arg(long, default_value = DEFAULT_PROFILE, global = true)]
     profile: String,
+    /// Maximum gas for transactions built from payloads.
+    #[arg(long, default_value_t = 1_000_000, global = true)]
+    max_gas: u64,
+    /// Gas unit price for transactions built from payloads.
+    #[arg(long, default_value_t = 100, global = true)]
+    gas_unit_price: u64,
+    /// Print the gas used by transactions built from payloads.
+    #[arg(long, global = true)]
+    print_gas: bool,
     #[command(subcommand)]
     command: CliCommand,
 }
@@ -99,6 +108,9 @@ struct Ctx {
     aptos: String,
     workdir: PathBuf,
     profile: String,
+    max_gas: u64,
+    gas_unit_price: u64,
+    print_gas: bool,
     repo_root: PathBuf,
 }
 
@@ -115,6 +127,9 @@ fn main() -> Result<()> {
         aptos: cli.aptos_bin,
         workdir,
         profile: cli.profile,
+        max_gas: cli.max_gas,
+        gas_unit_price: cli.gas_unit_price,
+        print_gas: cli.print_gas,
         repo_root,
     };
 
@@ -229,15 +244,22 @@ impl Ctx {
             "--profile".to_string(),
             self.profile.clone(),
             "--max-gas".to_string(),
-            "1000000".to_string(),
+            self.max_gas.to_string(),
             "--gas-unit-price".to_string(),
-            "100".to_string(),
+            self.gas_unit_price.to_string(),
             "--assume-yes".to_string(),
             "--connection-timeout-secs".to_string(),
             "120".to_string(),
         ];
         let out = self.run_aptos(&args)?;
-        ensure_tx_success(&out, name)
+        ensure_tx_success(&out, name)?;
+        if self.print_gas {
+            match parse_gas_used(&out.stdout) {
+                Some(gas_used) => println!("{name} gas_used: {gas_used}"),
+                None => println!("{name} gas_used: unknown"),
+            }
+        }
+        Ok(())
     }
 }
 
@@ -471,6 +493,18 @@ fn ensure_tx_success(out: &Output, what: &str) -> Result<()> {
         String::from_utf8_lossy(&out.stdout),
         String::from_utf8_lossy(&out.stderr)
     )
+}
+
+fn parse_gas_used(stdout: &[u8]) -> Option<u64> {
+    let stdout = String::from_utf8_lossy(stdout);
+    let start = stdout.find('{')?;
+    let end = stdout.rfind('}')?;
+    let value: serde_json::Value = serde_json::from_str(&stdout[start..=end]).ok()?;
+    value
+        .get("Result")
+        .and_then(|result| result.get("gas_used"))
+        .and_then(|gas_used| gas_used.as_u64())
+        .or_else(|| value.get("gas_used").and_then(|gas_used| gas_used.as_u64()))
 }
 
 fn readiness_response() -> Option<String> {
